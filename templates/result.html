@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Prediction Result — El Niño Predictor</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #0f1117; color: #e0e0e0; min-height: 100vh; }
+
+    .header { background: linear-gradient(135deg, #1a3a5c, #0d2137); padding: 1.5rem 2rem; border-bottom: 1px solid #1e3a5c; display: flex; align-items: center; justify-content: space-between; }
+    .header h1 { font-size: 1.3rem; color: #fff; }
+    .back { color: #7fb3d3; text-decoration: none; font-size: 13px; }
+    .back:hover { color: #fff; }
+
+    .container { max-width: 700px; margin: 2rem auto; padding: 0 1.5rem; }
+
+    /* Result hero box — color changes based on prediction */
+    .result-box {
+      border-radius: 14px; padding: 2rem; text-align: center; margin-bottom: 1.5rem;
+      {% if r.is_elnino %}
+        background: linear-gradient(135deg, #3d1010, #5c1a1a);
+        border: 1px solid #8c2a2a;
+      {% else %}
+        background: linear-gradient(135deg, #0d2d1a, #0f3b22);
+        border: 1px solid #1a5c38;
+      {% endif %}
+    }
+    .result-icon { font-size: 3.5rem; margin-bottom: .5rem; }
+    .result-label { font-size: 1.8rem; font-weight: 700; color: #fff; margin-bottom: 6px; }
+    .result-sub   { font-size: 14px; color: #aaa; }
+
+    /* Probability gauge */
+    .gauge-wrap { margin: 1.5rem 0; }
+    .gauge-label { display: flex; justify-content: space-between; font-size: 12px; color: #7fb3d3; margin-bottom: 6px; }
+    .gauge-bar { height: 14px; background: #1a2535; border-radius: 7px; overflow: hidden; }
+    .gauge-fill {
+      height: 100%; border-radius: 7px;
+      width: {{ r.probability }}%;
+      {% if r.probability > 70 %}background: linear-gradient(90deg, #e74c3c, #c0392b);
+      {% elif r.probability > 40 %}background: linear-gradient(90deg, #f39c12, #d68910);
+      {% else %}background: linear-gradient(90deg, #27ae60, #1e8449);{% endif %}
+      transition: width 1s ease;
+    }
+    .gauge-pct { text-align: center; font-size: 2rem; font-weight: 700; margin-top: 8px;
+      {% if r.probability > 70 %}color: #e74c3c;
+      {% elif r.probability > 40 %}color: #f39c12;
+      {% else %}color: #27ae60;{% endif %}
+    }
+
+    .card { background: #1a1f2e; border: 1px solid #2a3a55; border-radius: 12px; padding: 1.2rem 1.5rem; margin-bottom: 1rem; }
+    .card h2 { font-size: 11px; color: #7fb3d3; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 1rem; }
+
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+    .stat { background: #0f1117; border: 1px solid #2a3a55; border-radius: 8px; padding: 10px 14px; }
+    .stat .val { font-size: 1.4rem; font-weight: 600; color: #fff; }
+    .stat .lbl { font-size: 11px; color: #556; text-transform: uppercase; margin-top: 2px; }
+
+    .risk-badge {
+      display: inline-block; padding: 6px 18px; border-radius: 20px; font-size: 14px; font-weight: 600; margin-top: .5rem;
+      {% if r.risk == 'HIGH' %}background:#3d1010;color:#e74c3c;border:1px solid #8c2a2a;
+      {% elif r.risk == 'MEDIUM' %}background:#3d2a00;color:#f39c12;border:1px solid #8c6400;
+      {% else %}background:#0d2d1a;color:#27ae60;border:1px solid #1a5c38;{% endif %}
+    }
+
+    .interp { font-size: 13px; color: #aaa; line-height: 1.7; }
+    .interp strong { color: #e0e0e0; }
+
+    .btn { display: inline-block; padding: 10px 22px; border-radius: 8px; font-size: 13px; text-decoration: none; margin-right: 8px; margin-top: 1rem; }
+    .btn-primary { background: #1a6abf; color: #fff; }
+    .btn-secondary { background: #1a2535; color: #7fb3d3; border: 1px solid #2a3a55; }
+    .btn:hover { opacity: .85; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🌊 El Niño Predictor</h1>
+  <a href="/" class="back">← New prediction</a>
+</div>
+
+<div class="container">
+
+  <!-- Main result -->
+  <div class="result-box">
+    <div class="result-icon">
+      {% if r.is_elnino %}🔴{% else %}🟢{% endif %}
+    </div>
+    <div class="result-label">{{ r.prediction }}</div>
+    <div class="result-sub">{{ r.month_name }} prediction · Current ENSO phase: <strong>{{ r.phase }}</strong></div>
+
+    <!-- Probability gauge -->
+    <div class="gauge-wrap">
+      <div class="gauge-label">
+        <span>0% (Definitely Not)</span>
+        <span>El Niño Probability</span>
+        <span>100% (Definitely Yes)</span>
+      </div>
+      <div class="gauge-bar"><div class="gauge-fill"></div></div>
+      <div class="gauge-pct">{{ r.probability }}%</div>
+    </div>
+
+    <div class="risk-badge">{{ r.risk }} RISK</div>
+  </div>
+
+  <!-- Input summary + interpretation -->
+  <div class="grid2">
+    <div class="card">
+      <h2>Your Inputs</h2>
+      <div class="grid2">
+        <div class="stat"><div class="val">{{ r.oni }}</div><div class="lbl">ONI (°C)</div></div>
+        <div class="stat"><div class="val">{{ r.mei }}</div><div class="lbl">MEI</div></div>
+      </div>
+      <div style="margin-top:.8rem">
+        <div class="stat"><div class="val">{{ r.month_name }}</div><div class="lbl">Month</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Interpretation</h2>
+      <p class="interp">
+        {% if r.probability > 70 %}
+          <strong>Strong El Niño signal.</strong> ONI of {{ r.oni }}°C combined with MEI of {{ r.mei }} indicates well-developed warm Pacific conditions. High confidence prediction.
+        {% elif r.probability > 40 %}
+          <strong>Borderline / developing conditions.</strong> ONI of {{ r.oni }}°C is near the El Niño threshold. Monitor over the next 1–2 months for confirmation.
+        {% else %}
+          <strong>No El Niño signal detected.</strong> ONI of {{ r.oni }}°C is below the +0.5°C threshold.
+          {% if r.oni <= -0.5 %}La Niña conditions may be present.{% else %}Conditions are currently neutral.{% endif %}
+        {% endif %}
+      </p>
+    </div>
+  </div>
+
+  <!-- Model info -->
+  <div class="card">
+    <h2>Model Details</h2>
+    <p class="interp">
+      Prediction made by <strong>{{ meta.model_name }}</strong> trained on NOAA historical data ({{ meta.train_period }}).
+      Model ROC-AUC: <strong>{{ meta.roc_auc }}</strong> on test period ({{ meta.test_period }}).
+      This prediction is for research and educational purposes only.
+    </p>
+  </div>
+
+  <div>
+    <a href="/" class="btn btn-primary">🔮 New Prediction</a>
+    <a href="/history" class="btn btn-secondary">📋 View History</a>
+  </div>
+
+</div>
+</body>
+</html>

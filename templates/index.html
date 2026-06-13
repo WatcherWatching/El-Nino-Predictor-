@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>El Niño Predictor</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #0f1117; color: #e0e0e0; min-height: 100vh; }
+
+    .header { background: linear-gradient(135deg, #1a3a5c, #0d2137); padding: 2rem; text-align: center; border-bottom: 1px solid #1e3a5c; }
+    .header h1 { font-size: 2rem; color: #fff; margin-bottom: 6px; }
+    .header p  { color: #7fb3d3; font-size: 0.95rem; }
+
+    .badges { display: flex; gap: 10px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+    .badge { background: #1e3a5c; color: #7fb3d3; font-size: 11px; padding: 4px 10px; border-radius: 12px; border: 1px solid #2a5a8c; }
+    .badge.green { background: #0d2d1a; color: #4caf82; border-color: #1a5c38; }
+
+    .container { max-width: 800px; margin: 2rem auto; padding: 0 1.5rem; }
+
+    .card { background: #1a1f2e; border: 1px solid #2a3a55; border-radius: 12px; padding: 1.5rem; margin-bottom: 1.5rem; }
+    .card h2 { font-size: 1rem; color: #7fb3d3; margin-bottom: 1.2rem; text-transform: uppercase; letter-spacing: .05em; }
+
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; }
+    .field label { display: block; font-size: 12px; color: #7fb3d3; margin-bottom: 6px; text-transform: uppercase; letter-spacing: .04em; }
+    .field input, .field select {
+      width: 100%; background: #0f1117; border: 1px solid #2a3a55;
+      color: #e0e0e0; padding: 10px 12px; border-radius: 8px; font-size: 14px;
+    }
+    .field input:focus, .field select:focus { outline: none; border-color: #3a7abf; }
+
+    .hint { font-size: 11px; color: #556; margin-top: 4px; }
+
+    .btn-predict {
+      width: 100%; margin-top: 1.2rem; padding: 13px;
+      background: linear-gradient(135deg, #1a6abf, #0d4a8c);
+      color: white; border: none; border-radius: 8px;
+      font-size: 15px; font-weight: 500; cursor: pointer;
+      transition: opacity .2s;
+    }
+    .btn-predict:hover { opacity: 0.9; }
+
+    .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .info-box { background: #0f1117; border: 1px solid #2a3a55; border-radius: 8px; padding: 1rem; }
+    .info-box h3 { font-size: 12px; color: #7fb3d3; text-transform: uppercase; margin-bottom: 8px; }
+    .info-box p  { font-size: 13px; color: #aaa; line-height: 1.6; }
+
+    .ref-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .ref-table th { text-align: left; color: #7fb3d3; font-size: 11px; text-transform: uppercase; padding: 6px 8px; border-bottom: 1px solid #2a3a55; }
+    .ref-table td { padding: 7px 8px; border-bottom: 1px solid #1a2535; color: #ccc; }
+    .ref-table tr:last-child td { border-bottom: none; }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+    .dot.red  { background: #e74c3c; }
+    .dot.blue { background: #2980b9; }
+    .dot.grey { background: #7f8c8d; }
+
+    .nav-link { display: inline-block; color: #7fb3d3; font-size: 13px; text-decoration: none; margin-top: .5rem; }
+    .nav-link:hover { color: #fff; }
+
+    .model-stats { display: flex; gap: 1rem; flex-wrap: wrap; }
+    .stat { flex: 1; min-width: 100px; background: #0f1117; border: 1px solid #2a3a55; border-radius: 8px; padding: 10px 12px; text-align: center; }
+    .stat .val { font-size: 1.3rem; font-weight: 600; color: #4caf82; }
+    .stat .lbl { font-size: 10px; color: #556; text-transform: uppercase; margin-top: 2px; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🌊 El Niño Predictor</h1>
+  <p>Machine learning classification using NOAA ONI + MEI climate indices</p>
+  <div class="badges">
+    <span class="badge">{{ meta.model_name }}</span>
+    <span class="badge green">ROC-AUC {{ meta.roc_auc }}</span>
+    <span class="badge">Trained on {{ meta.train_period }}</span>
+    <span class="badge">{{ meta.data_source }}</span>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- Prediction Form -->
+  <div class="card">
+    <h2>Make a Prediction</h2>
+    <form action="/predict" method="POST">
+      <div class="form-grid">
+
+        <div class="field">
+          <label>ONI Value (°C)</label>
+          <input type="number" name="oni" step="0.01" min="-4" max="4"
+                 placeholder="e.g. 0.8" required>
+          <div class="hint">Current Oceanic Niño Index. El Niño ≥ +0.5, La Niña ≤ −0.5</div>
+        </div>
+
+        <div class="field">
+          <label>MEI Value</label>
+          <input type="number" name="mei" step="0.01" min="-4" max="4"
+                 placeholder="e.g. 1.2" required>
+          <div class="hint">Multivariate ENSO Index. Positive = El Niño signal</div>
+        </div>
+
+        <div class="field">
+          <label>Month</label>
+          <select name="month" required>
+            <option value="">Select month</option>
+            {% for name in month_names %}
+            <option value="{{ loop.index }}">{{ name }}</option>
+            {% endfor %}
+          </select>
+          <div class="hint">El Niño tends to peak in Dec–Feb</div>
+        </div>
+
+      </div>
+      <button type="submit" class="btn-predict">🔮 Predict El Niño Occurrence</button>
+    </form>
+  </div>
+
+  <!-- Model Info -->
+  <div class="card">
+    <h2>Model Performance</h2>
+    <div class="model-stats">
+      <div class="stat"><div class="val">{{ meta.roc_auc }}</div><div class="lbl">ROC-AUC</div></div>
+      <div class="stat"><div class="val">{{ meta.avg_precision }}</div><div class="lbl">Avg Precision</div></div>
+      <div class="stat"><div class="val">{{ meta.n_features }}</div><div class="lbl">Features</div></div>
+      <div class="stat"><div class="val">70+</div><div class="lbl">Years of Data</div></div>
+      <div class="stat"><div class="val">{{ meta.svm_auc }}</div><div class="lbl">SVM AUC</div></div>
+      <div class="stat"><div class="val">{{ meta.lr_auc }}</div><div class="lbl">LR AUC</div></div>
+    </div>
+  </div>
+
+  <!-- Reference + About -->
+  <div class="info-grid">
+    <div class="card">
+      <h2>ENSO Phase Reference</h2>
+      <table class="ref-table">
+        <tr><th>Phase</th><th>ONI Threshold</th><th>Duration</th></tr>
+        <tr><td><span class="dot red"></span>El Niño</td><td>≥ +0.5°C</td><td>≥ 5 seasons</td></tr>
+        <tr><td><span class="dot grey"></span>Neutral</td><td>−0.5 to +0.5°C</td><td>—</td></tr>
+        <tr><td><span class="dot blue"></span>La Niña</td><td>≤ −0.5°C</td><td>≥ 5 seasons</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h2>About This Model</h2>
+      <p>Trained on NOAA ONI (1950–2009) + MEI v2 (1979–2009) data. Uses 22 engineered features including lag values, rolling statistics, trend slope, and cyclical month encoding. Evaluated using ROC-AUC to handle class imbalance (28% El Niño months).</p>
+    </div>
+  </div>
+
+  <a href="/history" class="nav-link">📋 View prediction history →</a>
+
+</div>
+</body>
+</html>
